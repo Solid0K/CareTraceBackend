@@ -20,4 +20,5 @@ public class PatientLocation {
     private Double longitude;
     private LocalDateTime updatedAt;
     private List<String> insideZoneIds=new ArrayList<>();
+    private LocalDateTime outsideSince;
 }

@@ -14,11 +14,13 @@ import com.krishu.caretracev2.NotificationType;
 import com.krishu.caretracev2.Repository.AlertRepo;
 import com.krishu.caretracev2.Repository.CareTakerRepo;
 import com.krishu.caretracev2.Repository.PatientRepo;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +32,9 @@ public class AlertService {
     private final CareTakerRepo careTakerRepo;
     private final NotificationService notificationService;
     private final PatientRepo patientRepo;
+
+    @Value("${location.breach.delay.minutes}")
+    private Integer breachDelayMinutes;
 
     public AlertService(AlertRepo alertRepo, GeoFencingService geofenceService, CareTakerRepo careTakerRepo,
                         NotificationService notificationService, PatientRepo patientRepo) {
@@ -61,6 +66,10 @@ public class AlertService {
             return null;
         }
         if(activeAlert.isPresent()){
+            return null;
+        }
+        LocalDateTime outsideSince=response.getOutsideSince();
+        if(outsideSince!=null && outsideSince.plusMinutes(breachDelayMinutes).isAfter(LocalDateTime.now())){
             return null;
         }
         Alert alert=new Alert();
@@ -96,7 +105,7 @@ public class AlertService {
         return mapToAlertResponse(savedAlert);
     }
 
-    public List<AlertResponse> getPatientsAlerts(Authentication authentication) {
+    public List<AlertResponse> getPatientsAlerts(Authentication authentication,AlertType type,AlertStatus status) {
         CareTaker careTaker=careTakerRepo.findByUserId(authentication.getName()).orElseThrow(()->
                 new NotFoundException("Caretaker not found"));
         List<String> patientIds=careTaker.getPatientIds();
@@ -105,7 +114,13 @@ public class AlertService {
             List<Alert> alert=alertRepo.findByPatientId(patientId);
             alerts.addAll(alert);
         }
-        return alerts.stream().map(this::mapToAlertResponse).toList();
+        return alerts.stream()
+                .filter(a->status==null || a.getStatus()==status)
+                .filter(a->type==null || a.getType()==type)
+                .sorted(Comparator.comparing(Alert::getCreatedAt,
+                        Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder())))
+                .map(this::mapToAlertResponse)
+                .toList();
     }
 
     public AlertResponse ResolveSoSAlert(String alertId,Authentication authentication){

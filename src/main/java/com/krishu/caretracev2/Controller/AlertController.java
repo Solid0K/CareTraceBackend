@@ -1,5 +1,7 @@
 package com.krishu.caretracev2.Controller;
 
+import com.krishu.caretracev2.AlertStatus;
+import com.krishu.caretracev2.AlertType;
 import com.krishu.caretracev2.DTO.AlertResponse;
 import com.krishu.caretracev2.Service.AlertService;
 import org.springframework.http.ResponseEntity;
@@ -19,8 +21,10 @@ public class AlertController {
     }
 
     @GetMapping("/getPatientAslert")
-    public ResponseEntity<List<AlertResponse>> getPatientAlert(Authentication authentication){
-        return ResponseEntity.ok(alertService.getPatientsAlerts(authentication));
+    public ResponseEntity<List<AlertResponse>> getPatientAlert(
+            Authentication authentication,@RequestParam(required=false) AlertType type
+            ,@RequestParam(required=false)AlertStatus status){
+        return ResponseEntity.ok(alertService.getPatientsAlerts(authentication,type,status));
     }
 
     @PostMapping("/sos")

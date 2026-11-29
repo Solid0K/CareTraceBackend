@@ -45,10 +45,13 @@ public class GeoFencingService {
 
         List<SafeLocationStatus> statues=new ArrayList<>();
         boolean isInsideSafeZone=false;
+
+        Set<String> insideSet=(patientLocation.getInsideZoneIds()!=null)?
+                new HashSet<>(patientLocation.getInsideZoneIds()):new HashSet<>();
         for(SafeZone zone:safeZones){
             double distance= GeoUtils.distanceInMeters(patientLocation.getLatitude(), patientLocation.getLongitude()
                     , zone.getLatitude(), zone.getLongitude());
-            boolean inside=distance<=zone.getRadius();
+            boolean inside=insideSet.contains(zone.getId());
             if(inside){
                 isInsideSafeZone=true;
             }
@@ -63,6 +66,7 @@ public class GeoFencingService {
         response.setPatientId(patientId);
         response.setInsideAnySafeLocation(isInsideSafeZone);
         response.setStatues(statues);
+        response.setOutsideSince(patientLocation.getOutsideSince());
         return response;
     }
 
@@ -87,6 +91,13 @@ public class GeoFencingService {
                 events.add(buildEvent(location,zone,(isInside)?LocationEventType.ENTER:LocationEventType.EXIT));
             }
         }
+
+        if(safeZones.isEmpty() || !newInsideZone.isEmpty()){
+            location.setOutsideSince(null);
+        }else if(location.getOutsideSince()==null){
+            location.setOutsideSince(location.getUpdatedAt());
+        }
+
         if(!events.isEmpty()){
             locationEventRepo.saveAll(events);
         }
