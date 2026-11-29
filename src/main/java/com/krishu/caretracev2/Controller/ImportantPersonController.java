@@ -22,14 +22,19 @@ public class ImportantPersonController {
     }
 
     @PostMapping("/addPerson/{patientId}")
-    public ResponseEntity<ImportantPersonResponse> addImportantPerson(@RequestPart("request") ImportantPersonRequest request
-            , @PathVariable String patientId, Authentication authentication,@RequestPart("photo") MultipartFile photo) throws IOException {
+    public ResponseEntity<ImportantPersonResponse> addImportantPerson(
+            @RequestPart("request") ImportantPersonRequest request
+            ,@PathVariable String patientId,
+            Authentication authentication,
+            @RequestPart("photo") MultipartFile photo) throws IOException {
         return ResponseEntity.ok(importantPersonService.createImportantPerson(request,patientId,photo,authentication));
     }
 
     @PostMapping("/addPersonWithoutPhoto/{patientId}")
-    public ResponseEntity<ImportantPersonResponse> addImportantPersonWithOutPhoto(@RequestBody ImportantPersonRequest request,@PathVariable String patientId,
-                                                                                  Authentication authentication) throws IOException {
+    public ResponseEntity<ImportantPersonResponse> addImportantPersonWithOutPhoto(
+            @RequestBody ImportantPersonRequest request,
+            @PathVariable String patientId,
+            Authentication authentication) throws IOException {
         return ResponseEntity.ok(importantPersonService.createImportantPerson(request,patientId,null,authentication));
     }
 
@@ -41,11 +46,14 @@ public class ImportantPersonController {
     }
 
     @PutMapping("/updatePerson/{patientId}/{importantPersonId}")
-    public ResponseEntity<ImportantPersonResponse> updateImportantPerson(@RequestPart ImportantPersonRequest request,@PathVariable String patientId,
-                                                                         @PathVariable String importantPersonId,
-                                                                         @RequestPart MultipartFile photo,
-                                                                         Authentication authentication) throws IOException {
-        return ResponseEntity.ok(importantPersonService.updatePerson(request,patientId,importantPersonId,authentication,photo));
+    public ResponseEntity<ImportantPersonResponse> updateImportantPerson(
+            @RequestPart ImportantPersonRequest request,
+            @PathVariable String patientId,
+            @PathVariable String importantPersonId,
+            @RequestPart MultipartFile photo,
+            Authentication authentication) throws IOException {
+        return ResponseEntity.ok(importantPersonService.updatePerson(request,patientId,
+                importantPersonId,authentication,photo));
     }
 
     @DeleteMapping("/delete/{patientId}/{importantPersonId}")
@@ -57,5 +65,15 @@ public class ImportantPersonController {
     @GetMapping("/patient/me")
     public ResponseEntity<List<ImportantPersonResponse>> getImportantPersonForPatient(Authentication authentication){
         return ResponseEntity.ok(importantPersonService.getPatientImportantPerson(authentication));
+    }
+
+    @GetMapping("/emergencyList/{patientId}")
+    public ResponseEntity<List<ImportantPersonResponse>> getEmergencyContactList(@PathVariable String patientId
+            ,Authentication authentication){
+        return ResponseEntity.ok(importantPersonService.getEmergencyContactList(patientId,authentication));
+    }
+
+    public ResponseEntity<List<ImportantPersonResponse>> getMyEmergencyContactList(Authentication authentication){
+        return ResponseEntity.ok(importantPersonService.getMyEmergencyContactList(authentication));
     }
 }

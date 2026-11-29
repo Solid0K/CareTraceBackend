@@ -136,7 +136,7 @@ public class PatientLocationService {
             // NOTE (not changed): subList() returns a trimmed VIEW and does not modify "points".
             // Because the result is not assigned to anything, this line currently has no effect and
             // the maxPoints limit is NOT applied. To make it work: points = points.subList(...)
-            points.subList(points.size()-maxPoints,points.size()); //keeping the most recent ones
+            points=points.subList(points.size()-maxPoints,points.size()); //keeping the most recent ones
         }
         // Only latitude, longitude and time are returned. The id and patientId are not exposed.
         return points.stream().map(point->{
@@ -211,7 +211,7 @@ public class PatientLocationService {
             // true when at least maxIntervalMinutes have passed since the last saved point:
             // "the earliest allowed time for the next point is NOT still in the future".
             boolean waitedLongEnough=!prev.getRecordedAt().plusMinutes(maxIntervalMinutes).isAfter(time);
-            if(moved<minDistanceMeters || !waitedLongEnough){
+            if(moved<minDistanceMeters && !waitedLongEnough){
                 return;   // not worth saving, skip
             }
         }

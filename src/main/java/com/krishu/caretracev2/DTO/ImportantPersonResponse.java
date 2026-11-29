@@ -1,5 +1,6 @@
 package com.krishu.caretracev2.DTO;
 
+import com.krishu.caretracev2.CareRole;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -9,6 +10,10 @@ public class ImportantPersonResponse {
     private String id;
     private String name;
     private String relation;
-    private Long phoneNo;
+    private String phoneNo;
     private String photoUrl;
+    private CareRole role;
+    private  String responsibility;
+    private Boolean emergencyContact;
+    private Integer emergencyPriority;
 }

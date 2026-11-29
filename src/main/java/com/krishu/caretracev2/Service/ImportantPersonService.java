@@ -1,5 +1,6 @@
 package com.krishu.caretracev2.Service;
 
+import com.krishu.caretracev2.CareRole;
 import com.krishu.caretracev2.CustomExceptions.NotFoundException;
 import com.krishu.caretracev2.CustomExceptions.NotRelatedException;
 import com.krishu.caretracev2.CustomExceptions.UnauthorizedException;
@@ -18,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -125,6 +127,26 @@ public class ImportantPersonService {
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
+    public List<ImportantPersonResponse> getEmergencyContactList(String patientId,Authentication authentication){
+        return importantPersonRepo.findByPatientId(patientId).stream()
+                .filter(p->Boolean.TRUE.equals(p.getIsEmergencyContact()))
+                .sorted(Comparator.comparing(ImportantPerson::getEmergencyPriority,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(this::mapToImportantPersonResponse)
+                .toList();
+    }
+
+    public List<ImportantPersonResponse> getMyEmergencyContactList(Authentication authentication){
+        Patient patient=patientRepo.findByUserId(authentication.getName())
+                .orElseThrow(()->new NotFoundException("Patient not found"));
+        return importantPersonRepo.findByPatientId(patient.getId()).stream()
+                .filter(p->Boolean.TRUE.equals(p.getIsEmergencyContact()))
+                .sorted(Comparator.comparing(ImportantPerson::getEmergencyPriority,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(this::mapToImportantPersonResponse)
+                .toList();
+    }
+
     private ImportantPersonResponse mapToImportantPersonResponse(ImportantPerson importantPerson){
         ImportantPersonResponse response=new ImportantPersonResponse();
         response.setName(importantPerson.getName());
@@ -132,11 +154,52 @@ public class ImportantPersonService {
         response.setPhoneNo(importantPerson.getPhoneNo());
         response.setRelation(importantPerson.getRelation());
         response.setPhotoUrl(photoStorageService.photoUrl(importantPerson.getPhotoKey()));
+        response.setRole(importantPerson.getRole()!=null ? importantPerson.getRole() : CareRole.OTHER);
+        response.setEmergencyContact(importantPerson.getIsEmergencyContact());
+        response.setEmergencyPriority(importantPerson.getEmergencyPriority());
         return response;
     }
 
     private CareTaker getCareTaker(Authentication authentication){
         return careTakerRepo.findByUserId(authentication.getName()).orElseThrow(()
                 ->new NotFoundException("CareTaker not found"));
+
+    }
+
+    private void applyCareFields(ImportantPerson person,ImportantPersonRequest request,String patientId){
+        if(request.getRole()==null){
+            person.setRole(CareRole.OTHER);
+        }else{
+            person.setRole(request.getRole());
+        }
+
+        if(request.getResponsibility()!=null){
+            person.setResponsibility(request.getResponsibility());
+        }
+
+        Boolean wants=request.getEmergencyContact();
+        if(wants==null){
+            wants=person.getIsEmergencyContact();
+        }
+        if(Boolean.TRUE.equals(wants)){
+            if(person.getPhoneNo()==null || person.getPhoneNo().isBlank()){
+                throw new IllegalArgumentException("An emergency contact needs a phone number");
+            }
+
+            if(!Boolean.TRUE.equals(person.getIsEmergencyContact()) || person.getEmergencyPriority()==null){
+                person.setEmergencyPriority(nextEmergencyPriority(patientId));
+            }
+            person.setIsEmergencyContact(true);
+        }else{
+            person.setIsEmergencyContact(false);
+            person.setEmergencyPriority(null);
+        }
+    }
+
+    private int nextEmergencyPriority(String patientId){
+        return importantPersonRepo.findByPatientId(patientId).stream()
+                .filter(p->Boolean.TRUE.equals(p.getIsEmergencyContact()) && p.getEmergencyPriority()!=null)
+                .mapToInt(ImportantPerson::getEmergencyPriority)
+                .max().orElse(0)+1;
     }
 }
