@@ -1,6 +1,6 @@
 package com.krishu.caretracev2.DTO;
 
-import com.fasterxml.jackson.annotation.JsonGetter;
+
 import com.krishu.caretracev2.Model.CareTaker;
 import com.krishu.caretracev2.Model.Patient;
 import lombok.AllArgsConstructor;
