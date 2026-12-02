@@ -4,6 +4,7 @@ import com.krishu.caretracev2.CareRole;
 import com.krishu.caretracev2.CustomExceptions.NotFoundException;
 import com.krishu.caretracev2.CustomExceptions.NotRelatedException;
 import com.krishu.caretracev2.CustomExceptions.UnauthorizedException;
+import com.krishu.caretracev2.DTO.EmergencyOrderRequest;
 import com.krishu.caretracev2.DTO.ImportantPersonRequest;
 import com.krishu.caretracev2.DTO.ImportantPersonResponse;
 import com.krishu.caretracev2.DTO.PersonForFlashCard;
@@ -18,9 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -127,7 +126,12 @@ public class ImportantPersonService {
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
-    public List<ImportantPersonResponse> getEmergencyContactList(String patientId,Authentication authentication){
+    public List<ImportantPersonResponse> getEmergencyContactList(
+            String patientId, Authentication authentication){
+        CareTaker careTaker=getCareTaker(authentication);
+        if(!careTaker.getPatientIds().contains(patientId)){
+            throw new UnauthorizedException("You dont have permission for this patient");
+        }
         return importantPersonRepo.findByPatientId(patientId).stream()
                 .filter(p->Boolean.TRUE.equals(p.getIsEmergencyContact()))
                 .sorted(Comparator.comparing(ImportantPerson::getEmergencyPriority,
@@ -145,6 +149,41 @@ public class ImportantPersonService {
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(this::mapToImportantPersonResponse)
                 .toList();
+    }
+
+    public List<ImportantPersonResponse> reOrderEmergencyPriority(
+            String patientId,
+            EmergencyOrderRequest request,
+            Authentication authentication){
+        CareTaker careTaker=getCareTaker(authentication);
+        if(!careTaker.getPatientIds().contains(patientId)){
+            throw new UnauthorizedException("You dont have permission for this patient");
+        }
+
+        List<ImportantPerson> persons=importantPersonRepo.findByPatientId(patientId).stream().
+                filter(p->Boolean.TRUE.equals(p.getIsEmergencyContact())).toList();
+        List<String> ids=request.getEmergencyPersonIds();
+        if(ids==null || new HashSet<>(ids).size()!=ids.size()){
+            throw new IllegalArgumentException("Send each emergency contact exactly once");
+        }
+
+        Map<String,ImportantPerson> byIds=persons.stream().
+                collect(Collectors.toMap(ImportantPerson::getId,p->p));
+        for(String id:ids){
+            if(!byIds.containsKey(id)){
+                throw new NotRelatedException("This person is not an emergency contact of this patient");
+            }
+        }
+        if(ids.size()!=persons.size()){
+            throw new IllegalArgumentException("Send every emergency contact, none can be left out");
+        }
+
+        for(int i=0;i<ids.size();i++){
+            byIds.get(ids.get(i)).setEmergencyPriority(i+1);
+        }
+
+        importantPersonRepo.saveAll(byIds.values());
+        return getEmergencyContactList(patientId,authentication);
     }
 
     private ImportantPersonResponse mapToImportantPersonResponse(ImportantPerson importantPerson){

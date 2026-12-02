@@ -1,5 +1,6 @@
 package com.krishu.caretracev2.Controller;
 
+import com.krishu.caretracev2.DTO.EmergencyOrderRequest;
 import com.krishu.caretracev2.DTO.ImportantPersonRequest;
 import com.krishu.caretracev2.DTO.ImportantPersonResponse;
 import com.krishu.caretracev2.Service.ImportantPersonService;
@@ -73,7 +74,17 @@ public class ImportantPersonController {
         return ResponseEntity.ok(importantPersonService.getEmergencyContactList(patientId,authentication));
     }
 
+    @GetMapping("/emergencyList/me")
     public ResponseEntity<List<ImportantPersonResponse>> getMyEmergencyContactList(Authentication authentication){
         return ResponseEntity.ok(importantPersonService.getMyEmergencyContactList(authentication));
+    }
+
+    @PutMapping("/reOrderEmergencyList/{patientId}")
+    public ResponseEntity<List<ImportantPersonResponse>> reOrderEmergencyPriority(
+            @PathVariable String patientId,
+            @RequestBody EmergencyOrderRequest request,
+            Authentication authentication){
+        return ResponseEntity.ok(importantPersonService.
+                reOrderEmergencyPriority(patientId,request,authentication));
     }
 }
