@@ -82,9 +82,11 @@ public class ImportantPersonService {
         if(!importantPerson.getPatientId().equals(patientId)){
             throw new NotRelatedException("You are not related to this person");
         }
+        boolean wasEmergency=Boolean.TRUE.equals(importantPerson.getIsEmergencyContact());
         importantPerson.setName(request.getName());
         importantPerson.setRelation(request.getRelation());
         importantPerson.setPhoneNo(request.getPhoneNo());
+        applyCareFields(importantPerson,request,patientId);
         String oldKey=importantPerson.getPhotoKey();
         if(photo!=null && !photo.isEmpty()){
             importantPerson.setPhotoKey(photoStorageService.
@@ -93,6 +95,10 @@ public class ImportantPersonService {
         ImportantPerson savedPerson=importantPersonRepo.save(importantPerson);
         if(photo!=null && !photo.isEmpty()){
             photoStorageService.deletePhoto(oldKey);
+        }
+
+        if(wasEmergency && !Boolean.TRUE.equals(savedPerson.getIsEmergencyContact())){
+            renumberEmergencyContacts(patientId);
         }
         return mapToImportantPersonResponse(savedPerson);
     }
@@ -108,8 +114,12 @@ public class ImportantPersonService {
         if(!person.getPatientId().equals(patientId)){
             throw new NotRelatedException("Person and Patient are not related");
         }
+        boolean isEmergencyPerson=Boolean.TRUE.equals(person.getIsEmergencyContact());
         importantPersonRepo.delete(person);
         photoStorageService.deletePhoto(person.getPhotoKey());
+        if(isEmergencyPerson){
+            renumberEmergencyContacts(patientId);
+        }
     }
 
     public List<ImportantPersonResponse> getPatientImportantPerson(Authentication authentication) {
@@ -240,5 +250,17 @@ public class ImportantPersonService {
                 .filter(p->Boolean.TRUE.equals(p.getIsEmergencyContact()) && p.getEmergencyPriority()!=null)
                 .mapToInt(ImportantPerson::getEmergencyPriority)
                 .max().orElse(0)+1;
+    }
+
+    private void renumberEmergencyContacts(String patientId){
+        List<ImportantPerson> contacts=importantPersonRepo.findByPatientId(patientId).stream()
+                .filter(p->Boolean.TRUE.equals(p.getIsEmergencyContact()))
+                .sorted(Comparator.comparing(ImportantPerson::getEmergencyPriority,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        for(int i=0;i<contacts.size();i++){
+            contacts.get(i).setEmergencyPriority(i+1);
+        }
+        importantPersonRepo.saveAll(contacts);
     }
 }
