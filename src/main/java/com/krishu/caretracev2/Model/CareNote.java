@@ -24,4 +24,5 @@ public class CareNote {
     private String relatedPersonId;
     private String relatedPersonName;
     private String authorUserId;
+    private Boolean sharedWithPatient=false;
 }

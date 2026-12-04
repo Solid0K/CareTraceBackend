@@ -18,4 +18,5 @@ public class CareNoteResponse {
     private LocalDateTime updatedAt;
     private String relatedPersonId;
     private String relationPersonName;
+    private boolean sharedWithPatient;
 }

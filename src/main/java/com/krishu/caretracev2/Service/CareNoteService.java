@@ -6,9 +6,11 @@ import com.krishu.caretracev2.CustomExceptions.NotRelatedException;
 import com.krishu.caretracev2.CustomExceptions.UnauthorizedException;
 import com.krishu.caretracev2.DTO.CareNoteRequest;
 import com.krishu.caretracev2.DTO.CareNoteResponse;
+import com.krishu.caretracev2.DTO.PatientCareNoteResponse;
 import com.krishu.caretracev2.Model.CareNote;
 import com.krishu.caretracev2.Model.CareTaker;
 import com.krishu.caretracev2.Model.ImportantPerson;
+import com.krishu.caretracev2.Model.Patient;
 import com.krishu.caretracev2.Repository.CareNoteRepo;
 import com.krishu.caretracev2.Repository.CareTakerRepo;
 import com.krishu.caretracev2.Repository.ImportantPersonRepo;
@@ -17,6 +19,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class CareNoteService {
@@ -50,13 +53,53 @@ public class CareNoteService {
         return mapToResponse(careNoteRepo.save(note));
     }
 
-    public CareNoteResponse updateNote(){
-        return null;
+    public CareNoteResponse updateNote(String patientId,
+                                       String noteId,
+                                       CareNoteRequest request,
+                                       Authentication authentication){
+        careTakerAuthentication(patientId,authentication);
+        validate(request);
+        CareNote note=noteOfPatient(patientId,noteId);
+        applyRequest(note,request,patientId);
+        note.setUpdatedAt(LocalDateTime.now());
+        return mapToResponse(note);
+    }
+
+    public void deleteNote(String patientId,String noteId,Authentication authentication){
+        careTakerAuthentication(patientId,authentication);
+        careNoteRepo.delete(noteOfPatient(patientId,noteId));
+    }
+
+    public List<CareNoteResponse> getNotes(String patientId, CareNoteType type, String personId,
+                                           LocalDateTime from, LocalDateTime to, Authentication authentication){
+        careTakerAuthentication(patientId,authentication);
+        LocalDateTime end=(to!=null)?to:LocalDateTime.now();
+        LocalDateTime start=(from!=null)?from:end.minusDays(30);
+        return careNoteRepo.findByPatientIdAndOccurredAtBetweenOrderByOccurredAtDesc(patientId,start,end).stream()
+                .filter(n->type==null || n.getType()==type)
+                .filter(n->personId==null || personId.equals(n.getRelatedPersonId()))
+                .limit(MAX_RESULTS)
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    public List<PatientCareNoteResponse> getMySharedNotes(Authentication authentication){
+        Patient patient=patientRepo.findByUserId(authentication.getName())
+                .orElseThrow(()->new NotFoundException("Patient not found"));
+        return careNoteRepo.findTop50ByPatientIdAndSharedWithPatientTrueOrderByOccurredAtDesc(patient.getId())
+                .stream()
+                .filter(n->n.getType()!=CareNoteType.OBSERVATION)   // second lock, in case data was edited directly
+                .map(this::mapToPatientResponse)
+                .toList();
     }
 
     private void validate(CareNoteRequest request){
         if(request.getContent()==null || request.getContent().isBlank()){
             throw new IllegalArgumentException("Content is required");
+        }
+        if(Boolean.TRUE.equals(request.getShareWithPatient())
+                && (request.getType()==null || request.getType()==CareNoteType.OBSERVATION)){
+            throw new IllegalArgumentException("Only updates and contact records can be shared with the patient");
         }
         if(request.getContent().length()>MAX_CONTENT_LENGTH){
             throw new IllegalArgumentException("Content must be at most "+MAX_CONTENT_LENGTH+" characters");
@@ -91,6 +134,12 @@ public class CareNoteService {
             note.setRelatedPersonId(null);
             note.setRelatedPersonName(null);
         }
+        if(request.getShareWithPatient()!=null){
+            note.setSharedWithPatient(request.getShareWithPatient());
+        }
+        if(note.getType()==CareNoteType.OBSERVATION){
+            note.setSharedWithPatient(false);
+        }
     }
 
     private void careTakerAuthentication(String patientId,Authentication authentication){
@@ -120,6 +169,17 @@ public class CareNoteService {
         response.setUpdatedAt(note.getUpdatedAt());
         response.setRelatedPersonId(note.getRelatedPersonId());
         response.setRelationPersonName(note.getRelatedPersonName());
+        response.setSharedWithPatient(note.getSharedWithPatient());
+        return response;
+    }
+
+    private PatientCareNoteResponse mapToPatientResponse(CareNote note){
+        PatientCareNoteResponse response=new PatientCareNoteResponse();
+        response.setId(note.getId());
+        response.setTitle(note.getTitle());
+        response.setContent(note.getContent());
+        response.setOccurredAt(note.getOccurredAt());
+        response.setRelatedPersonName(note.getRelatedPersonName());
         return response;
     }
 }

@@ -9,4 +9,5 @@ import java.util.List;
 public interface CareNoteRepo extends MongoRepository<CareNote,String> {
     List<CareNote> findByPatientIdAndOccurredAtBetweenOrderByOccurredAtDesc(
             String patientId, LocalDateTime from, LocalDateTime to);
+    List<CareNote> findTop50ByPatientIdAndSharedWithPatientTrueOrderByOccurredAtDesc(String patientId);
 }

@@ -14,4 +14,5 @@ public class CareNoteRequest {
     private String content;
     private LocalDateTime occurredAt;
     private String relatedPersonId;
+    private Boolean shareWithPatient;
 }
