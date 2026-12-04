@@ -77,8 +77,10 @@ public class MemoryService {
         Memory memory = new Memory();
         memory.setPatientId(patient.getId());
         memory.setTitle(request.getTitle());
+        
         memory.setContextNote(request.getContextNote());
-
+        memory.setSourceNote(request.getSourceNote());      // add this line
+        
         memory.setEventDate(request.getEventDate());
         memory.setDatePrecision(request.getDatePrecision());
         Instant now = Instant.now();
@@ -98,6 +100,7 @@ public class MemoryService {
             photoStorageService.deletePhoto(memory.getPhotoKey());
             throw e;
         }
+        
         return mapToResponse(saved);
     }
     private List<MemoryResponse> listMemories(Patient patient) {
@@ -128,6 +131,22 @@ private Memory findMemory(Patient patient,String memoryId){
             return memory;
 }
 public MemoryResponse getMemory(String patientId,String memoryId,Authentication authentication){
+    Patient patient=patientAccessService.getOwnedPatient(patientId,authentication);
+    return mapToResponse(findMemory(patient,memoryId));
+}
+public MemoryResponse getMyMemory(String memoryId,Authentication authentication){
+    Patient patient=patientAccessService.getPatientForUser(authentication);
+    return mapToResponse(findMemory(patient,memoryId));
+}
+public void archiveMemory(String patientId, String memoryId, Authentication authentication) {
+    Patient patient = patientAccessService.getOwnedPatient(patientId, authentication);
+    Memory memory = findMemory(patient, memoryId);
+    memory.setArchived(true);
+    memory.setUpdatedAt(Instant.now());
+    memory.setUpdatedBy(authentication.getName());
+    memoryRepo.save(memory);
+}
 
 }
-}
+
+
