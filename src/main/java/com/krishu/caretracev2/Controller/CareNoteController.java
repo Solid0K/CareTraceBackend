@@ -50,7 +50,7 @@ public class CareNoteController {
     @GetMapping("/getNotes/{patientId}")
     public ResponseEntity<List<CareNoteResponse>> getNotes(
             @PathVariable String patientId,
-            @RequestParam(value = "type",required = true) CareNoteType type,
+            @RequestParam(value = "type") CareNoteType type,
             @RequestParam(value="personId",required=false) String personId,
             @RequestParam(value="from",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDateTime from,
             @RequestParam(value="to",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDateTime to,
