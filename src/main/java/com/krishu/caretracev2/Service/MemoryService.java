@@ -14,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import com.krishu.caretracev2.CustomExceptions.UnauthorizedException;
 
 @Service
 public class MemoryService {
@@ -146,7 +147,68 @@ public void archiveMemory(String patientId, String memoryId, Authentication auth
     memory.setUpdatedBy(authentication.getName());
     memoryRepo.save(memory);
 }
+private MemoryResponse applyUpdate(Memory memory, MemoryRequest request,
+                                   MultipartFile photoFile, Authentication authentication) {
 
+    // Step 1: stop bad dates before anything expensive happens
+    validateDate(request);
+
+    // Step 2: overwrite the five content fields from the request
+    memory.setTitle(request.getTitle());
+    memory.setContextNote(request.getContextNote());
+    memory.setSourceNote(request.getSourceNote());
+    memory.setEventDate(request.getEventDate());
+    memory.setDatePrecision(request.getDatePrecision());
+
+    // ... contextNote, sourceNote, eventDate, datePrecision
+
+    // Step 3: record who changed it and when
+    memory.setUpdatedAt(Instant.now());
+    memory.setUpdatedBy(authentication.getName());
+
+    // Step 4: if a new photo was sent, upload it and remember the old key
+    String oldKey = memory.getPhotoKey();
+    String newKey = null;
+    if (photoFile != null && !photoFile.isEmpty()) {
+        newKey = photoStorageService.uploadPhoto(photoFile,
+                "patients/" + memory.getPatientId() + "/memories/");
+        memory.setPhotoKey(newKey);
+    }
+
+    // Step 5: save; if it fails, delete the NEW photo and rethrow
+    Memory saved;
+    try {
+        saved = memoryRepo.save(memory);
+    } catch (RuntimeException e) {
+        photoStorageService.deletePhoto(newKey);
+        throw e;
+    }
+
+    // Step 6: only after a successful save, delete the OLD photo
+    if (newKey != null) {
+        photoStorageService.deletePhoto(oldKey);
+    }
+
+    return mapToResponse(saved);
 }
+public MemoryResponse updateMemory(String patientId, String memoryId, MemoryRequest request,
+                                   MultipartFile photoFile, Authentication authentication) {
+    Patient patient = patientAccessService.getOwnedPatient(patientId, authentication);
+    Memory memory = findMemory(patient, memoryId);
+    return applyUpdate(memory, request, photoFile, authentication);
+}
+public MemoryResponse updateMyMemory(String memoryId,MemoryRequest request,MultipartFile photoFile,Authentication authentication){
+    Patient patient=patientAccessService.getPatientForUser(authentication);
+    Memory memory =findMemory(patient,memoryId);
+    if(!authentication.getName().equals(memory.getCreatedBy())){
+        throw new UnauthorizedException("You can only edit memories you created ");
+    }
+    return applyUpdate(memory,request,photoFile,authentication);
+
+}   
+}
+
+
+
 
 
