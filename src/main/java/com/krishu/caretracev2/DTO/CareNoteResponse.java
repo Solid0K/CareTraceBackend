@@ -1,6 +1,7 @@
 package com.krishu.caretracev2.DTO;
 
 import com.krishu.caretracev2.CareNoteType;
+import com.krishu.caretracev2.ObservationCategory;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -19,4 +20,7 @@ public class CareNoteResponse {
     private String relatedPersonId;
     private String relationPersonName;
     private boolean sharedWithPatient;
+    private ObservationCategory category;
+    private Integer rating;
+    private Integer durationMinutes;
 }

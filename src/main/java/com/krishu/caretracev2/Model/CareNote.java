@@ -1,6 +1,7 @@
 package com.krishu.caretracev2.Model;
 
 import com.krishu.caretracev2.CareNoteType;
+import com.krishu.caretracev2.ObservationCategory;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.data.annotation.Id;
@@ -25,4 +26,7 @@ public class CareNote {
     private String relatedPersonName;
     private String authorUserId;
     private Boolean sharedWithPatient=false;
+    private ObservationCategory category;
+    private Integer rating;
+    private Integer durationMinutes;
 }

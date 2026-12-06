@@ -4,10 +4,7 @@ import com.krishu.caretracev2.*;
 import com.krishu.caretracev2.CustomExceptions.NotFoundException;
 import com.krishu.caretracev2.CustomExceptions.UnauthorizedException;
 import com.krishu.caretracev2.DTO.WellBeingSummaryResponse;
-import com.krishu.caretracev2.Model.Alert;
-import com.krishu.caretracev2.Model.CareTaker;
-import com.krishu.caretracev2.Model.MedicationAdministration;
-import com.krishu.caretracev2.Model.RoutineCompletion;
+import com.krishu.caretracev2.Model.*;
 import com.krishu.caretracev2.Repository.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -17,6 +14,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.stream.IntStream;
 
 @Service
 public class WellBeingService {
@@ -26,18 +24,21 @@ public class WellBeingService {
     private final RoutineCompletionRepo routineCompletionRepo;
     private final MedicationAdministrationRepo medicationAdministrationRepo;
     private final AlertRepo alertRepo;
+    private final CareNoteRepo careNoteRepo;
 
     public WellBeingService(
             CareTakerRepo careTakerRepo,
             PatientRepo patientRepo,
             RoutineCompletionRepo routineCompletionRepo,
             MedicationAdministrationRepo medicationAdministrationRepo,
-            AlertRepo alertRepo){
+            AlertRepo alertRepo,
+            CareNoteRepo careNoteRepo){
         this.careTakerRepo=careTakerRepo;
         this.patientRepo=patientRepo;
         this.routineCompletionRepo = routineCompletionRepo;
         this.medicationAdministrationRepo = medicationAdministrationRepo;
         this.alertRepo = alertRepo;
+        this.careNoteRepo=careNoteRepo;
     }
 
     private static final int MAX_DAYS=90;
@@ -80,6 +81,8 @@ public class WellBeingService {
                 findByPatientIdAndScheduledAtBetweenOrderByScheduledAtDesc(patientId,start,end)));
         response.setAlertSummary(summarizeAlerts(alertRepo.
                 findByPatientIdAndCreatedAtBetween(patientId,start,end)));
+        response.setObservationSummary(summarizeObservations(
+                careNoteRepo.findByPatientIdAndOccurredAtBetweenOrderByOccurredAtDesc(patientId,start,end)));
         return response;
     }
 
@@ -185,5 +188,38 @@ public class WellBeingService {
         if(!careTaker.getPatientIds().contains(patientId)){
             throw new UnauthorizedException("You are not authorized for this patient");
         }
+    }
+
+    private WellBeingSummaryResponse.ObservationSummary summarizeObservations(List<CareNote> notes){
+        long total=0;
+        Map<ObservationCategory,List<CareNote>> grouped=
+                new EnumMap<>(ObservationCategory.class);
+        for(CareNote note:notes){
+            if(!note.getType().equals(CareNoteType.OBSERVATION)){
+                continue;
+            }
+            ObservationCategory category=(note.getCategory()!=null)?note.getCategory():ObservationCategory.OTHER;
+            grouped.computeIfAbsent(category,k->new ArrayList<>()).add(note);
+        }
+
+        WellBeingSummaryResponse.ObservationSummary summary=new WellBeingSummaryResponse.ObservationSummary();
+        for(Map.Entry<ObservationCategory,List<CareNote>> entry:grouped.entrySet()){
+            List<CareNote> list=entry.getValue();
+            WellBeingSummaryResponse.CategoryStats stats=new WellBeingSummaryResponse.CategoryStats();
+            stats.setCount(list.size());
+            stats.setAverageRating(average(list.stream().map(CareNote::getRating)
+                    .filter(Objects::nonNull).mapToInt(Integer::intValue)));
+            stats.setAverageDurationMinutes(average(list.stream()
+                    .map(CareNote::getDurationMinutes).filter(Objects::nonNull).mapToInt(Integer::intValue)));
+            summary.getByCategory().put(entry.getKey(),stats);
+            total+=list.size();
+        }
+        summary.setTotal(total);
+        return summary;
+    }
+
+    private Double average(IntStream values){
+        OptionalDouble result=values.average();
+        return result.isPresent()?Math.round(result.getAsDouble()*10)/10.0:null;
     }
 }

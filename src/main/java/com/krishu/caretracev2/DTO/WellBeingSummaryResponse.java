@@ -1,6 +1,7 @@
 package com.krishu.caretracev2.DTO;
 
 import com.krishu.caretracev2.ActivityType;
+import com.krishu.caretracev2.ObservationCategory;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -20,6 +21,7 @@ public class WellBeingSummaryResponse {
     private RoutineSummary routineSummary;
     private MedicationSummary medicationSummary;
     private AlertSummary alertSummary;
+    private ObservationSummary observationSummary;
 
     @Getter
     @Setter
@@ -71,4 +73,18 @@ public class WellBeingSummaryResponse {
         private long stillActive;
     }
 
+    @Getter
+    @Setter
+    public static class ObservationSummary{
+        private long total;
+        Map<ObservationCategory,CategoryStats> byCategory=new EnumMap<>(ObservationCategory.class);
+    }
+
+    @Getter
+    @Setter
+    public static class CategoryStats{
+        private long count;
+        private Double averageRating;
+        private Double averageDurationMinutes;
+    }
 }

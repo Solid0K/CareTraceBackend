@@ -11,6 +11,7 @@ import com.krishu.caretracev2.Model.CareNote;
 import com.krishu.caretracev2.Model.CareTaker;
 import com.krishu.caretracev2.Model.ImportantPerson;
 import com.krishu.caretracev2.Model.Patient;
+import com.krishu.caretracev2.ObservationCategory;
 import com.krishu.caretracev2.Repository.CareNoteRepo;
 import com.krishu.caretracev2.Repository.CareTakerRepo;
 import com.krishu.caretracev2.Repository.ImportantPersonRepo;
@@ -111,10 +112,36 @@ public class CareNoteService {
         if(request.getOccurredAt()!=null && request.getOccurredAt().isAfter(LocalDateTime.now().plusMinutes(5))){
             throw new IllegalArgumentException("The time cannot be in the future");
         }
+        boolean isObservation=request.getType()==null || request.getType()==CareNoteType.OBSERVATION;
+        if(!isObservation && (request.getCategory()!=null || request.getRating()!=null
+                || request.getDurationMinutes()!=null)){
+            throw new IllegalArgumentException("Category, rating and duration can only be set on observations");
+        }
+        if(request.getRating()!=null && (request.getRating()<1 || request.getRating()>5)){
+            throw new IllegalArgumentException("Rating must be between 1 and 5");
+        }
+        if(request.getDurationMinutes()!=null){
+            if(request.getDurationMinutes()<0 || request.getDurationMinutes()>1440){
+                throw new IllegalArgumentException("Duration must be between 0 and 1440 minutes");
+            }
+            if(request.getCategory()!= ObservationCategory.SLEEP
+                    && request.getCategory()!=ObservationCategory.PHYSICAL_ACTIVITY){
+                throw new IllegalArgumentException("Duration only applies to sleep and physical activity");
+            }
+        }
     }
 
     private void applyRequest(CareNote note, CareNoteRequest request, String patientId){
         note.setType(request.getType()!=null ? request.getType() : CareNoteType.OBSERVATION);
+        if(note.getType()==CareNoteType.OBSERVATION){
+            note.setCategory(request.getCategory()!=null ? request.getCategory() : ObservationCategory.OTHER);
+            note.setRating(request.getRating());
+            note.setDurationMinutes(request.getDurationMinutes());
+        }else{
+            note.setCategory(null);
+            note.setRating(null);
+            note.setDurationMinutes(null);
+        }
         note.setTitle(request.getTitle());
         note.setContent(request.getContent().trim());
         if(request.getOccurredAt()!=null){
@@ -170,6 +197,12 @@ public class CareNoteService {
         response.setRelatedPersonId(note.getRelatedPersonId());
         response.setRelationPersonName(note.getRelatedPersonName());
         response.setSharedWithPatient(note.getSharedWithPatient());
+
+        if(note.getType()==CareNoteType.OBSERVATION){
+            response.setCategory(note.getCategory()!=null ? note.getCategory() : ObservationCategory.OTHER);
+            response.setRating(note.getRating());
+            response.setDurationMinutes(note.getDurationMinutes());
+        }
         return response;
     }
 
