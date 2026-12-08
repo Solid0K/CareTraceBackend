@@ -86,5 +86,7 @@ public class WellBeingSummaryResponse {
         private long count;
         private Double averageRating;
         private Double averageDurationMinutes;
+        private long ratingCount;
+        private long durationCount;
     }
 }

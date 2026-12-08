@@ -1,0 +1,11 @@
+package com.krishu.caretracev2;
+
+public enum InsightMetric {
+    MEDICATION_ADHERENCE,
+    ROUTINE_COMPLETION,
+    SOS_ALERTS,
+    GEOFENCE_BREACHES,
+    OBSERVATION_RATING,
+    SLEEP_DURATION,
+    ACTIVITY_DURATION
+}
