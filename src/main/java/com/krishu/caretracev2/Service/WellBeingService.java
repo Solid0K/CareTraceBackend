@@ -78,7 +78,10 @@ public class WellBeingService {
         LocalDate end=(to!=null)?to:LocalDate.now();
         LocalDate start=(from!=null)?from:end.minusDays(6);
         validatePeriod(start,end);
+        return buildComparison(patientId,start,end);
+    }
 
+    public WellBeingComparisonResponse buildComparison(String patientId,LocalDate start,LocalDate end){
         long days=ChronoUnit.DAYS.between(start,end)+1;
         LocalDate previousEnd=start.minusDays(1);
         LocalDate previousStart=previousEnd.minusDays(days-1);
@@ -385,7 +388,7 @@ public class WellBeingService {
         return result.isPresent()?Math.round(result.getAsDouble()*10)/10.0:null;
     }
 
-    private void validatePeriod(LocalDate start,LocalDate end){
+    public void validatePeriod(LocalDate start,LocalDate end){
         if(start.isAfter(end)){
             throw new IllegalArgumentException("'from' must not be after 'to'");
         }
